@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+  <meta charset="UTF-8">
+  <title>Nedräkning till nyår 2026</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #0d1117;
+      color: #f0f6fc;
+      text-align: center;
+      padding: 50px;
+    }
+    h1 { font-size: 2em; margin-bottom: 20px; }
+    .counter { font-size: 1.5em; margin: 10px 0; }
+    .clock { font-size: 1.2em; margin: 20px 0; color: #58a6ff; }
+  </style>
+</head>
+<body>
+  <h1>Arbetstid kvar till 31 dec 2026</h1>
+
+  <div id="clock" class="clock"></div>
+
+  <div id="days" class="counter"></div>
+  <div id="hours" class="counter"></div>
+  <div id="minutes" class="counter"></div>
+  <div id="seconds" class="counter"></div>
+
+  <script>
+    const endDate = new Date("2026-12-31T23:59:59");
+    const vacationDays = 32;
+
+    // === Påskberäkning (Computus) ===
+    function easterSunday(year) {
+      const a = year % 19;
+      const b = Math.floor(year / 100);
+      const c = year % 100;
+      const d = Math.floor(b / 4);
+      const e = b % 4;
+      const f = Math.floor((b + 8) / 25);
+      const g = Math.floor((b - f + 1) / 3);
+      const h = (19 * a + b - d - g + 15) % 30;
+      const i = Math.floor(c / 4);
+      const k = c % 4;
+      const l = (32 + 2 * e + 2 * i - h - k) % 7;
+      const m = Math.floor((a + 11 * h + 22 * l) / 451);
+      const month = Math.floor((h + l - 7 * m + 114) / 31);
+      const day = ((h + l - 7 * m + 114) % 31) + 1;
+      return new Date(year, month - 1, day);
+    }
+
+    // === Svenska röda dagar ===
+    function swedishRedDays(year) {
+      const days = [];
+
+      // Fasta helgdagar
+      days.push(new Date(year, 0, 1));   // Nyårsdagen
+      days.push(new Date(year, 0, 6));   // Trettondagen
+      days.push(new Date(year, 4, 1));   // Första maj
+      days.push(new Date(year, 5, 6));   // Nationaldagen
+      days.push(new Date(year, 11, 25)); // Juldagen
+      days.push(new Date(year, 11, 26)); // Annandag jul
+
+      // Rörliga helgdagar
+      const easter = easterSunday(year);
+      const goodFriday = new Date(easter); goodFriday.setDate(easter.getDate() - 2);
+      const easterMonday = new Date(easter); easterMonday.setDate(easter.getDate() + 1);
+      const ascension = new Date(easter); ascension.setDate(easter.getDate() + 39);
+      days.push(goodFriday, easter, easterMonday, ascension);
+
+      // Midsommardagen (lördag mellan 20–26 juni)
+      for (let d = 20; d <= 26; d++) {
+        const date = new Date(year, 5, d);
+        if (date.getDay() === 6) { days.push(date); break; }
+      }
+
+      // Alla helgons dag (lördag mellan 31 okt–6 nov)
+      for (let d = 31; d <= 6 + 31; d++) {
+        const date = new Date(year, 9, d > 31 ? d - 31 : d, d > 31 ? 10 : 9);
+        if (date.getDay() === 6) { days.push(date); break; }
+      }
+
+      return days.map(d => d.toISOString().slice(0,10));
+    }
+
+    // Röda dagar för aktuella år
+    const redDays = [
+      ...swedishRedDays(2025),
+      ...swedishRedDays(2026)
+    ];
+
+    function isBusinessDay(date) {
+      const day = date.getDay();
+      if (day === 0 || day === 6) return false;
+      const ymd = date.toISOString().slice(0,10);
+      if (redDays.includes(ymd)) return false;
+      return true;
+    }
+
+    function calculateWorkdays() {
+      let today = new Date();
+      today.setHours(0,0,0,0);
+      let count = 0;
+      let d = new Date(today);
+      while (d <= endDate) {
+        if (isBusinessDay(d)) count++;
+        d.setDate(d.getDate() + 1);
+      }
+      return Math.max(count - vacationDays, 0);
+    }
+
+    function updateCountdown() {
+      const days = calculateWorkdays();
+      const hours = days * 8;
+      const minutes = hours * 60;
+      const seconds = minutes * 60;
+
+      document.getElementById("days").textContent = days + " arbetsdagar kvar";
+      document.getElementById("hours").textContent = hours + " timmar";
+      document.getElementById("minutes").textContent = minutes + " minuter";
+      document.getElementById("seconds").textContent = seconds + " sekunder";
+    }
+
+    function updateClock() {
+      const now = new Date();
+      const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
+      const dateStr = now.toLocaleDateString("sv-SE", options);
+      const timeStr = now.toLocaleTimeString("sv-SE");
+      document.getElementById("clock").textContent = dateStr + " – " + timeStr;
+    }
+
+    // Uppdatera direkt och sedan löpande
+    updateCountdown();
+    updateClock();
+    setInterval(updateCountdown, 60 * 1000);
+    setInterval(updateClock, 1000);
+  </script>
+</body>
+</html>
